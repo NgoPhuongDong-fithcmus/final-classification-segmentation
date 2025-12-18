@@ -55,6 +55,19 @@ coverage.xml
 *.mo
 *.pot
 
+data/
+*.h5
+
+model/
+*.pth
+*.tar
+*.zip
+*.rar
+
+test_result*/
+log/
+runs/
+
 # Django stuff:
 *.log
 local_settings.py

@@ -17,18 +17,70 @@ import matplotlib.pyplot as plt
 from PIL import Image
 
 
+# class BaseDataSets(Dataset):
+#     def __init__(
+#         self,
+#         base_dir=None,
+#         split="train",
+#         num=None,
+#         transform=None,
+#         ops_weak=None,
+#         ops_strong=None,
+#     ):
+#         self._base_dir = base_dir
+#         self.sample_list = []
+#         self.split = split
+#         self.transform = transform
+#         self.ops_weak = ops_weak
+#         self.ops_strong = ops_strong
+
+#         assert bool(ops_weak) == bool(
+#             ops_strong
+#         ), "For using CTAugment learned policies, provide both weak and strong batch augmentation policy"
+
+#         if self.split == "train":
+#             with open(self._base_dir + "/train_slices.list", "r") as f1:
+#                 self.sample_list = f1.readlines()
+#             self.sample_list = [item.replace("\n", "") for item in self.sample_list]
+
+#         elif self.split == "val":
+#             with open(self._base_dir + "/val.list", "r") as f:
+#                 self.sample_list = f.readlines()
+#             self.sample_list = [item.replace("\n", "") for item in self.sample_list]
+#         if num is not None and self.split == "train":
+#             self.sample_list = self.sample_list[:num]
+#         print("total {} samples".format(len(self.sample_list)))
+
+#     def __len__(self):
+#         return len(self.sample_list)
+
+#     def __getitem__(self, idx):
+#         case = self.sample_list[idx]
+#         if self.split == "train":
+#             h5f = h5py.File(self._base_dir + "/data/slices/{}.h5".format(case), "r")
+#         else:
+#             h5f = h5py.File(self._base_dir + "/data/slices/{}.h5".format(case), "r")
+#         image = h5f["image"][:]
+#         label = h5f["label"][:]
+#         sample = {"image": image, "label": label}
+#         if self.split == "train":
+#             if None not in (self.ops_weak, self.ops_strong):
+#                 sample = self.transform(sample, self.ops_weak, self.ops_strong)
+#             else:
+#                 sample = self.transform(sample)
+#         sample["idx"] = idx
+#         return sample
+
 class BaseDataSets(Dataset):
     def __init__(
         self,
-        base_dir=None,
+        base_dir,
         split="train",
-        num=None,
         transform=None,
         ops_weak=None,
         ops_strong=None,
     ):
-        self._base_dir = base_dir
-        self.sample_list = []
+        self.base_dir = base_dir
         self.split = split
         self.transform = transform
         self.ops_weak = ops_weak
@@ -36,38 +88,45 @@ class BaseDataSets(Dataset):
 
         assert bool(ops_weak) == bool(
             ops_strong
-        ), "For using CTAugment learned policies, provide both weak and strong batch augmentation policy"
+        ), "CTAugment requires both weak and strong ops"
 
-        if self.split == "train":
-            with open(self._base_dir + "/train_slices.list", "r") as f1:
-                self.sample_list = f1.readlines()
-            self.sample_list = [item.replace("\n", "") for item in self.sample_list]
+        list_map = {
+            "train": "train_slices.list",
+            "val": "val.list",
+            "test": "test.list",
+            "unlabeled": "unlabeled.list",
+        }
 
-        elif self.split == "val":
-            with open(self._base_dir + "/val.list", "r") as f:
-                self.sample_list = f.readlines()
-            self.sample_list = [item.replace("\n", "") for item in self.sample_list]
-        if num is not None and self.split == "train":
-            self.sample_list = self.sample_list[:num]
-        print("total {} samples".format(len(self.sample_list)))
+        list_file = os.path.join(self.base_dir, list_map[split])
+        with open(list_file, "r") as f:
+            self.sample_list = [line.strip() for line in f.readlines()]
+
+        print(f"[{split}] total samples = {len(self.sample_list)}")
 
     def __len__(self):
         return len(self.sample_list)
 
     def __getitem__(self, idx):
         case = self.sample_list[idx]
-        if self.split == "train":
-            h5f = h5py.File(self._base_dir + "/data/slices/{}.h5".format(case), "r")
-        else:
-            h5f = h5py.File(self._base_dir + "/data/{}.h5".format(case), "r")
+        h5_path = os.path.join(self.base_dir, "data/slices", case + ".h5")
+        h5f = h5py.File(h5_path, "r")
+
         image = h5f["image"][:]
-        label = h5f["label"][:]
+
+        # ⭐ QUAN TRỌNG: unlabeled KHÔNG đọc label
+        if self.split == "unlabeled":
+            label = None
+        else:
+            label = h5f["label"][:]
+
         sample = {"image": image, "label": label}
-        if self.split == "train":
-            if None not in (self.ops_weak, self.ops_strong):
-                sample = self.transform(sample, self.ops_weak, self.ops_strong)
+
+        if self.transform:
+            if self.split == "unlabeled":
+                sample = self.transform(sample, unlabeled=True)
             else:
                 sample = self.transform(sample)
+
         sample["idx"] = idx
         return sample
 
@@ -144,27 +203,55 @@ class CTATransform(object):
         return zoom(image, (self.output_size[0] / x, self.output_size[1] / y), order=0)
 
 
+# class RandomGenerator(object):
+#     def __init__(self, output_size):
+#         self.output_size = output_size
+
+#     def __call__(self, sample):
+#         image, label = sample["image"], sample["label"]
+#         # ind = random.randrange(0, img.shape[0])
+#         # image = img[ind, ...]
+#         # label = lab[ind, ...]
+#         rand_value = random.random()
+#         if rand_value < 0.5:
+#             image, label = random_rot_flip(image, label)
+#         else:
+#             image, label = random_rotate(image, label)
+#         x, y = image.shape
+#         image = zoom(image, (self.output_size[0] / x, self.output_size[1] / y), order=0)
+#         label = zoom(label, (self.output_size[0] / x, self.output_size[1] / y), order=0)
+#         image = torch.from_numpy(image.astype(np.float32)).unsqueeze(0)
+#         label = torch.from_numpy(label.astype(np.uint8))
+#         sample = {"image": image, "label": label}
+#         return sample
+
 class RandomGenerator(object):
     def __init__(self, output_size):
         self.output_size = output_size
 
-    def __call__(self, sample):
-        image, label = sample["image"], sample["label"]
-        # ind = random.randrange(0, img.shape[0])
-        # image = img[ind, ...]
-        # label = lab[ind, ...]
-        rand_value = random.random()
-        if rand_value < 0.5:
-            image, label = random_rot_flip(image, label)
+    def __call__(self, sample, unlabeled=False):
+        image = sample["image"]
+        label = sample.get("label", None)
+
+        if label is not None:
+            if random.random() < 0.5:
+                image, label = random_rot_flip(image, label)
+            else:
+                image, label = random_rotate(image, label)
         else:
-            image, label = random_rotate(image, label)
+            image = random_rot_flip(image)
+
         x, y = image.shape
         image = zoom(image, (self.output_size[0] / x, self.output_size[1] / y), order=0)
-        label = zoom(label, (self.output_size[0] / x, self.output_size[1] / y), order=0)
         image = torch.from_numpy(image.astype(np.float32)).unsqueeze(0)
-        label = torch.from_numpy(label.astype(np.uint8))
-        sample = {"image": image, "label": label}
-        return sample
+
+        if label is not None:
+            label = zoom(label, (self.output_size[0] / x, self.output_size[1] / y), order=0)
+            label = torch.from_numpy(label.astype(np.uint8))
+        else:
+            label = torch.zeros(self.output_size, dtype=torch.uint8)
+
+        return {"image": image, "label": label}
 
 
 class WeakStrongAugment(object):

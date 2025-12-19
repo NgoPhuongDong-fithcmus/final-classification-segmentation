@@ -16,6 +16,36 @@ from augmentations.ctaugment import OPS
 import matplotlib.pyplot as plt
 from PIL import Image
 
+# =====================================================
+# FRACTURE-AWARE RANDOM CROP
+# =====================================================
+def random_crop_with_fracture(image, label, output_size):
+    h, w = image.shape
+    th, tw = output_size
+
+    # nếu ảnh nhỏ hơn patch thì resize
+    if h < th or w < tw:
+        image = zoom(image, (th / h, tw / w), order=1)
+        label = zoom(label, (th / h, tw / w), order=0)
+        return image, label
+
+    ys, xs = np.where(label > 0)
+
+    if len(xs) > 0 and random.random() < 0.7:
+        # --- crop quanh fracture (70%) ---
+        cx = np.random.choice(xs)
+        cy = np.random.choice(ys)
+        x1 = np.clip(cx - tw // 2, 0, w - tw)
+        y1 = np.clip(cy - th // 2, 0, h - th)
+    else:
+        # --- random crop (30%) ---
+        x1 = random.randint(0, w - tw)
+        y1 = random.randint(0, h - th)
+
+    image = image[y1:y1 + th, x1:x1 + tw]
+    label = label[y1:y1 + th, x1:x1 + tw]
+
+    return image, label
 
 # class BaseDataSets(Dataset):
 #     def __init__(
@@ -229,29 +259,54 @@ class RandomGenerator(object):
     def __init__(self, output_size):
         self.output_size = output_size
 
-    def __call__(self, sample, unlabeled=False):
-        image = sample["image"]
-        label = sample.get("label", None)
+    def __call__(self, sample):
+        image, label = sample["image"], sample["label"]
 
-        if label is not None:
-            if random.random() < 0.5:
-                image, label = random_rot_flip(image, label)
-            else:
-                image, label = random_rotate(image, label)
-        else:
-            image = random_rot_flip(image)
+        # fracture-aware crop
+        image, label = random_crop_with_fracture(
+            image, label, self.output_size
+        )
 
-        x, y = image.shape
-        image = zoom(image, (self.output_size[0] / x, self.output_size[1] / y), order=0)
-        image = torch.from_numpy(image.astype(np.float32)).unsqueeze(0)
+        # if label is not None:
+        #     if random.random() < 0.5:
+        #         image, label = random_rot_flip(image, label)
+        #     else:
+        #         image, label = random_rotate(image, label)
+        # else:
+        #     image = random_rot_flip(image)
 
-        if label is not None:
-            label = zoom(label, (self.output_size[0] / x, self.output_size[1] / y), order=0)
-            label = torch.from_numpy(label.astype(np.uint8))
-        else:
-            label = torch.zeros(self.output_size, dtype=torch.uint8)
+        # x, y = image.shape
+        # image = zoom(image, (self.output_size[0] / x, self.output_size[1] / y), order=0)
+        # image = torch.from_numpy(image.astype(np.float32)).unsqueeze(0)
 
-        return {"image": image, "label": label}
+        # if label is not None:
+        #     label = zoom(label, (self.output_size[0] / x, self.output_size[1] / y), order=0)
+        #     label = torch.from_numpy(label.astype(np.uint8))
+        # else:
+        #     label = torch.zeros(self.output_size, dtype=torch.uint8)
+
+        # return {"image": image, "label": label}
+        # nhẹ nhàng augment (KHÔNG mạnh)
+        if random.random() < 0.5:
+            k = random.randint(0, 3)
+            image = np.rot90(image, k)
+            label = np.rot90(label, k)
+
+        if random.random() < 0.5:
+            axis = random.randint(0, 1)
+            image = np.flip(image, axis=axis)
+            label = np.flip(label, axis=axis)
+
+        image = image.copy()
+        label = label.copy()
+
+        image = torch.from_numpy(image).unsqueeze(0).float()
+        label = torch.from_numpy(label).long()
+
+        return {
+            "image": image,
+            "label": label
+        }
 
 
 class WeakStrongAugment(object):

@@ -312,6 +312,7 @@ from dataloaders.dataset import (BaseDataSets, RandomGenerator,
                                  TwoStreamBatchSampler)
 from networks.net_factory import net_factory
 from utils import losses, metrics, ramps
+from utils.losses import FocalLoss
 from val_2D import test_single_volume
 
 parser = argparse.ArgumentParser()
@@ -453,8 +454,15 @@ def train(args, snapshot_path):
     optimizer = optim.SGD(model.parameters(), lr=base_lr,
                           momentum=0.9, weight_decay=0.0001)
     class_weights = torch.tensor([1.0, 10.0]).float().cuda()
-    ce_loss = CrossEntropyLoss(weight=class_weights)
-    # ce_loss = CrossEntropyLoss()
+    # ce_loss = CrossEntropyLoss(weight=class_weights)
+    # # ce_loss = CrossEntropyLoss()
+    # dice_loss = losses.DiceLoss(num_classes)
+
+    focal_loss = FocalLoss(
+        gamma=2,
+        alpha=[0.25, 0.75]  # background, fracture
+    )
+
     dice_loss = losses.DiceLoss(num_classes)
 
     writer = SummaryWriter(snapshot_path + '/log')
@@ -486,11 +494,24 @@ def train(args, snapshot_path):
             labeled_outputs = outputs[:args.labeled_bs]
             labeled_labels = label_batch[:args.labeled_bs]
 
-            loss_ce = ce_loss(labeled_outputs, labeled_labels.long())
+            # loss_ce = ce_loss(labeled_outputs, labeled_labels.long())
+
+            # loss_dice = dice_loss(
+            #     outputs_soft[:args.labeled_bs], label_batch[:args.labeled_bs].unsqueeze(1))
+            # supervised_loss = 0.5 * (loss_dice + loss_ce)
+
+            loss_focal = focal_loss(
+                outputs[:args.labeled_bs],
+                label_batch[:args.labeled_bs].long()
+            )
 
             loss_dice = dice_loss(
-                outputs_soft[:args.labeled_bs], label_batch[:args.labeled_bs].unsqueeze(1))
-            supervised_loss = 0.5 * (loss_dice + loss_ce)
+                outputs_soft[:args.labeled_bs],
+                label_batch[:args.labeled_bs].unsqueeze(1)
+            )
+
+            supervised_loss = loss_focal + loss_dice
+
             consistency_weight = get_current_consistency_weight(iter_num//150)
             # if iter_num < 1000:
             #     consistency_loss = 0.0
@@ -516,7 +537,7 @@ def train(args, snapshot_path):
             iter_num = iter_num + 1
             writer.add_scalar('info/lr', lr_, iter_num)
             writer.add_scalar('info/total_loss', loss, iter_num)
-            writer.add_scalar('info/loss_ce', loss_ce, iter_num)
+            writer.add_scalar('info/loss_focal', loss_focal, iter_num)
             writer.add_scalar('info/loss_dice', loss_dice, iter_num)
             writer.add_scalar('info/consistency_loss',
                               consistency_loss, iter_num)
@@ -524,8 +545,8 @@ def train(args, snapshot_path):
                               consistency_weight, iter_num)
 
             logging.info(
-                'iteration %d : loss : %f, loss_ce: %f, loss_dice: %f' %
-                (iter_num, loss.item(), loss_ce.item(), loss_dice.item()))
+                'iteration %d : loss : %f, loss_focal: %f, loss_dice: %f' %
+                (iter_num, loss.item(), loss_focal.item(), loss_dice.item()))
 
             # đây là đoạn chuyển đổi nền trắng, nền đen
             if iter_num % 20 == 0:
@@ -552,7 +573,7 @@ def train(args, snapshot_path):
                     writer.add_scalar('info/val_{}_hd95'.format(class_i+1),
                                       metric_list[class_i, 1], iter_num)
 
-                performance = np.mean(metric_list, axis=0)[0]
+                performance = np.mean(metric_list[:, 0])
 
                 mean_hd95 = np.mean(metric_list, axis=0)[1]
                 writer.add_scalar('info/val_mean_dice', performance, iter_num)

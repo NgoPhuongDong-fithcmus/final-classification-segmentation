@@ -101,40 +101,80 @@ def calculate_metric_percase(pred, gt):
     return dice, hd95
 
 
-def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
-    image, label = image.squeeze(0).cpu().detach().numpy(), label.squeeze(0).cpu().detach().numpy()
+# def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
+#     image, label = image.squeeze(0).cpu().detach().numpy(), label.squeeze(0).cpu().detach().numpy()
     
-    # Giữ nguyên fix lỗi 2D -> 3D giả
+#     # Giữ nguyên fix lỗi 2D -> 3D giả
+#     if len(image.shape) == 2:
+#         image = image[np.newaxis, :, :]
+#         label = label[np.newaxis, :, :]
+        
+#     prediction = np.zeros_like(label)
+#     for ind in range(image.shape[0]):
+#         slice = image[ind, :, :]
+#         x, y = slice.shape[0], slice.shape[1]
+        
+#         # Resize ảnh đầu vào (dùng order=3 cho ảnh mượt hơn)
+#         if x != patch_size[0] or y != patch_size[1]:
+#             slice = zoom(slice, (patch_size[0] / x, patch_size[1] / y), order=3)
+            
+#         input = torch.from_numpy(slice).unsqueeze(0).unsqueeze(0).float().cuda()
+#         net.eval()
+#         with torch.no_grad():
+#             out = torch.argmax(torch.softmax(net(input), dim=1), dim=1).squeeze(0)
+#             out = out.cpu().detach().numpy()
+            
+#             # Resize mask dự đoán về kích thước gốc (dùng order=0 để giữ nhị phân)
+#             if x != patch_size[0] or y != patch_size[1]:
+#                 pred = zoom(out, (x / patch_size[0], y / patch_size[1]), order=0)
+#             else:
+#                 pred = out
+#             prediction[ind] = pred
+            
+#     metric_list = []
+#     for i in range(1, classes):
+#         metric_list.append(calculate_metric_percase(prediction == i, label == i))
+#     return metric_list
+def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
+    image, label = image.squeeze(0).cpu().numpy(), label.squeeze(0).cpu().numpy()
+
     if len(image.shape) == 2:
         image = image[np.newaxis, :, :]
         label = label[np.newaxis, :, :]
-        
+
     prediction = np.zeros_like(label)
+
     for ind in range(image.shape[0]):
-        slice = image[ind, :, :]
-        x, y = slice.shape[0], slice.shape[1]
-        
-        # Resize ảnh đầu vào (dùng order=3 cho ảnh mượt hơn)
+        slice = image[ind]
+        x, y = slice.shape
+
         if x != patch_size[0] or y != patch_size[1]:
             slice = zoom(slice, (patch_size[0] / x, patch_size[1] / y), order=3)
-            
+
         input = torch.from_numpy(slice).unsqueeze(0).unsqueeze(0).float().cuda()
         net.eval()
+
         with torch.no_grad():
-            out = torch.argmax(torch.softmax(net(input), dim=1), dim=1).squeeze(0)
-            out = out.cpu().detach().numpy()
-            
-            # Resize mask dự đoán về kích thước gốc (dùng order=0 để giữ nhị phân)
-            if x != patch_size[0] or y != patch_size[1]:
-                pred = zoom(out, (x / patch_size[0], y / patch_size[1]), order=0)
-            else:
-                pred = out
-            prediction[ind] = pred
-            
+            output = net(input)
+            prob = torch.softmax(output, dim=1)[0, 1].cpu().numpy()
+
+            # 🔥 THRESHOLD
+            pred = (prob > 0.3).astype(np.uint8)
+
+        if x != patch_size[0] or y != patch_size[1]:
+            pred = zoom(pred, (x / patch_size[0], y / patch_size[1]), order=1)
+            pred = (pred > 0.5).astype(np.uint8)
+
+        prediction[ind] = pred
+
     metric_list = []
     for i in range(1, classes):
-        metric_list.append(calculate_metric_percase(prediction == i, label == i))
+        metric_list.append(
+            calculate_metric_percase(prediction == i, label == i)
+        )
+
     return metric_list
+
 
 
 def test_single_volume_ds(image, label, net, classes, patch_size=[256, 256]):

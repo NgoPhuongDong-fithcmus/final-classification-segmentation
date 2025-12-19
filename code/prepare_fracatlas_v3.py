@@ -262,7 +262,7 @@ json_file_path = "C:/Users/Admin/Downloads/archive/FracAtlas/Annotations/COCO JS
 
 # Output đúng với folder bạn đang có: data/FracAtlas/...
 output_dir = "E:/hcmus/KI_1_NAM_4/UDTGMT/Project2/SSL4MIS/data/FracAtlas"
-target_size = (256, 256)
+target_size = (384, 384)
 
 def apply_clahe(img):
     """Tăng tương phản cho ảnh X-quang"""

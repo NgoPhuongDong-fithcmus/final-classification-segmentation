@@ -245,7 +245,6 @@ import cv2
 from tqdm import tqdm
 from networks.net_factory import net_factory
 
-# ================= CONFIG =================
 root_path = "E:/hcmus/KI_1_NAM_4/UDTGMT/Project2/SSL4MIS/data/FracAtlas"
 model_path = "E:/hcmus/KI_1_NAM_4/UDTGMT/Project2/SSL4MIS/model/FracAtlas/Mean_Teacher_350_labeled/unet/iter_19600_dice_0.5554.pth"
 save_dir = "../test_results_patch_best"
@@ -253,13 +252,11 @@ patch_size = 256
 stride = 128
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-# ================= METRIC =================
 def dice_score(pred, gt):
     smooth = 1e-5
     inter = np.sum(pred * gt)
     return (2*inter + smooth) / (np.sum(pred) + np.sum(gt) + smooth)
 
-# ================= PATCH INFERENCE =================
 def infer_patchwise(model, img):
     H, W = img.shape
     prob_map = np.zeros((H, W), dtype=np.float32)
@@ -280,7 +277,6 @@ def infer_patchwise(model, img):
     prob_map /= np.maximum(count_map, 1)
     return (prob_map > 0.4).astype(np.uint8)
 
-# ================= MAIN =================
 def main():
     os.makedirs(save_dir, exist_ok=True)
 
@@ -305,17 +301,14 @@ def main():
         # visualize
         vis = cv2.cvtColor((img*255).astype(np.uint8), cv2.COLOR_GRAY2BGR)
 
-        # ===== Ground Truth contour (GREEN) =====
         gt_mask = (gt * 255).astype(np.uint8)
         cnts_gt, _ = cv2.findContours(gt_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(vis, cnts_gt, -1, (0, 255, 0), 2)
 
-        # ===== Prediction contour (RED) – vẽ ĐÈ LÊN =====
         pred_mask = (pred * 255).astype(np.uint8)
         cnts_pred, _ = cv2.findContours(pred_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(vis, cnts_pred, -1, (0, 0, 255), 2)
 
-        # ===== Dice text =====
         cv2.putText(
             vis,
             f"Dice: {d:.3f}",

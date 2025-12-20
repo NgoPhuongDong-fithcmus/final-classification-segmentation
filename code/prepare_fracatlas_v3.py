@@ -254,13 +254,9 @@ import glob
 from tqdm import tqdm
 from sklearn.model_selection import train_test_split
 
-# =====================================================
-# PATH CONFIG (CHỈ SEGMENTATION – ẢNH GÃY)
-# =====================================================
 frac_dir = "C:/Users/Admin/Downloads/archive/FracAtlas/images/Fractured"
 json_file_path = "C:/Users/Admin/Downloads/archive/FracAtlas/Annotations/COCO JSON/COCO_fracture_masks.json"
 
-# Output đúng với folder bạn đang có: data/FracAtlas/...
 output_dir = "E:/hcmus/KI_1_NAM_4/UDTGMT/Project2/SSL4MIS/data/FracAtlas"
 target_size = (384, 384)
 
@@ -269,13 +265,10 @@ def apply_clahe(img):
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     return clahe.apply(img)
 
-# =====================================================
 def preprocess_segmentation_dataset():
-    # ----- tạo folder slices -----
     slices_dir = os.path.join(output_dir, "data/slices")
     os.makedirs(slices_dir, exist_ok=True)
 
-    # ----- load COCO JSON -----
     print("-> Loading COCO JSON annotations...")
     with open(json_file_path, "r") as f:
         coco = json.load(f)
@@ -287,9 +280,6 @@ def preprocess_segmentation_dataset():
 
     processed_files = []
 
-    # =================================================
-    # CHỈ XỬ LÝ ẢNH FRACTURED
-    # =================================================
     frac_paths = glob.glob(os.path.join(frac_dir, "*"))
     print(f"-> Found {len(frac_paths)} fractured images")
 
@@ -303,7 +293,6 @@ def preprocess_segmentation_dataset():
         h, w = img.shape
         mask = np.zeros((h, w), dtype=np.uint8)
 
-        # tạo mask từ COCO polygon
         if filename in name_to_img_id:
             img_id = name_to_img_id[filename]
             for seg in img_id_to_anns.get(img_id, []):
@@ -311,7 +300,6 @@ def preprocess_segmentation_dataset():
                 cv2.fillPoly(mask, [poly], 1)
         
         img = apply_clahe(img)
-        # resize + normalize
         img = cv2.resize(img, target_size)
         mask = cv2.resize(mask, target_size, interpolation=cv2.INTER_NEAREST)
         img = img / 255.0
@@ -325,9 +313,6 @@ def preprocess_segmentation_dataset():
 
         processed_files.append(base_name)
 
-    # =================================================
-    # TẠO TRAIN / VAL / TEST LIST
-    # =================================================
     train_files, val_files = train_test_split(
         processed_files, test_size=0.2, random_state=42
     )
@@ -345,6 +330,5 @@ def preprocess_segmentation_dataset():
     print(f"-> Total fractured slices: {len(processed_files)}")
     print(f"-> Saved to: {output_dir}")
 
-# =====================================================
 if __name__ == "__main__":
     preprocess_segmentation_dataset()

@@ -8,19 +8,14 @@ import random
 from tqdm import tqdm
 from sklearn.model_selection import train_test_split
 
-# =====================================================
-# CONFIG – ĐÃ SỬA THEO CẤU TRÚC MỚI
-# =====================================================
 frac_dir = "C:/Users/Admin/Downloads/archive/FracAtlas/images/Fractured"
 json_file_path = "C:/Users/Admin/Downloads/archive/FracAtlas/Annotations/COCO JSON/COCO_fracture_masks.json"
 
-# OUTPUT SẼ LƯU VÀO: data/FracAtlas/segmentation/data/...
 BASE_DIR = "data/FracAtlas/segmentation"
 output_dir = os.path.join(BASE_DIR, "data")
 
 PATCH_SIZE = 128
 NUM_PATCH = 5
-# =====================================================
 
 def extract_patch(img, mask, cx, cy, size):
     half = size // 2
@@ -47,7 +42,6 @@ def main():
     slices_dir = os.path.join(output_dir, "slices")
     os.makedirs(slices_dir, exist_ok=True)
 
-    # -------- LOAD COCO --------
     with open(json_file_path) as f:
         coco = json.load(f)
 
@@ -61,7 +55,6 @@ def main():
     frac_paths = glob.glob(os.path.join(frac_dir, "*"))
     print(f"Found {len(frac_paths)} fractured images")
 
-    # =================================================
     for img_path in tqdm(frac_paths, desc="Extracting patches"):
         filename = os.path.basename(img_path)
 
@@ -103,7 +96,6 @@ def main():
 
             processed.append(name)
 
-    # -------- SPLIT --------
     train, val = train_test_split(
         processed, test_size=0.2, random_state=42
     )

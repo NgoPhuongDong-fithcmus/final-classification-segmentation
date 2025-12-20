@@ -19,33 +19,59 @@ from PIL import Image
 # =====================================================
 # FRACTURE-AWARE RANDOM CROP
 # =====================================================
-def random_crop_with_fracture(image, label, output_size):
-    h, w = image.shape
-    th, tw = output_size
+# def random_crop_with_fracture(image, label, output_size):
+#     h, w = image.shape
+#     th, tw = output_size
 
-    # nếu ảnh nhỏ hơn patch thì resize
-    if h < th or w < tw:
-        image = zoom(image, (th / h, tw / w), order=1)
-        label = zoom(label, (th / h, tw / w), order=0)
-        return image, label
+#     # nếu ảnh nhỏ hơn patch thì resize
+#     if h < th or w < tw:
+#         image = zoom(image, (th / h, tw / w), order=1)
+#         label = zoom(label, (th / h, tw / w), order=0)
+#         return image, label
+
+#     ys, xs = np.where(label > 0)
+
+#     if len(xs) > 0 and random.random() < 0.7:
+#         # --- crop quanh fracture (70%) ---
+#         cx = np.random.choice(xs)
+#         cy = np.random.choice(ys)
+#         x1 = np.clip(cx - tw // 2, 0, w - tw)
+#         y1 = np.clip(cy - th // 2, 0, h - th)
+#     else:
+#         # --- random crop (30%) ---
+#         x1 = random.randint(0, w - tw)
+#         y1 = random.randint(0, h - th)
+
+#     image = image[y1:y1 + th, x1:x1 + tw]
+#     label = label[y1:y1 + th, x1:x1 + tw]
+
+#     return image, label
+def random_crop_with_fracture(image, label, crop_size):
+    h, w = image.shape
+    ch, cw = crop_size
 
     ys, xs = np.where(label > 0)
-
-    if len(xs) > 0 and random.random() < 0.7:
-        # --- crop quanh fracture (70%) ---
-        cx = np.random.choice(xs)
-        cy = np.random.choice(ys)
-        x1 = np.clip(cx - tw // 2, 0, w - tw)
-        y1 = np.clip(cy - th // 2, 0, h - th)
+    if len(xs) > 0:
+        idx = np.random.randint(len(xs))
+        cy, cx = ys[idx], xs[idx]
     else:
-        # --- random crop (30%) ---
-        x1 = random.randint(0, w - tw)
-        y1 = random.randint(0, h - th)
+        cy = np.random.randint(ch//2, h - ch//2)
+        cx = np.random.randint(cw//2, w - cw//2)
 
-    image = image[y1:y1 + th, x1:x1 + tw]
-    label = label[y1:y1 + th, x1:x1 + tw]
+    y1 = max(0, cy - ch//2)
+    x1 = max(0, cx - cw//2)
+    y2 = y1 + ch
+    x2 = x1 + cw
 
-    return image, label
+    if y2 > h:
+        y2 = h
+        y1 = h - ch
+    if x2 > w:
+        x2 = w
+        x1 = w - cw
+
+    return image[y1:y2, x1:x2], label[y1:y2, x1:x2]
+
 
 # class BaseDataSets(Dataset):
 #     def __init__(
@@ -300,13 +326,12 @@ class RandomGenerator(object):
         image = image.copy()
         label = label.copy()
 
-        image = torch.from_numpy(image).unsqueeze(0).float()
-        label = torch.from_numpy(label).long()
+        # image = torch.from_numpy(image).unsqueeze(0).float()
+        # label = torch.from_numpy(label).long()
+        image = torch.from_numpy(image.copy()).unsqueeze(0).float()
+        label = torch.from_numpy(label.copy()).long()
 
-        return {
-            "image": image,
-            "label": label
-        }
+        return {"image": image, "label": label}
 
 
 class WeakStrongAugment(object):

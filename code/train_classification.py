@@ -207,49 +207,46 @@ save_model = "E:/hcmus/KI_1_NAM_4/UDTGMT/Project2/SSL4MIS/model/best_cls_model.p
 
 # ================= TRANSFORMS =================
 train_tf = transforms.Compose([
-    transforms.Grayscale(3),
+    transforms.Grayscale(1),
     transforms.Resize((224,224)),
     transforms.RandomHorizontalFlip(),
-    transforms.RandomRotation(15),
-    transforms.ColorJitter(brightness=0.2, contrast=0.3),
+    transforms.RandomRotation(10),
     transforms.ToTensor(),
-    transforms.Normalize(
-        mean=[0.485, 0.456, 0.406],
-        std =[0.229, 0.224, 0.225]
-    )
+    transforms.Normalize(mean=[0.5], std=[0.5])
 ])
 
+
 val_tf = transforms.Compose([
-    transforms.Grayscale(3),
+    transforms.Grayscale(1),
     transforms.Resize((224,224)),
     transforms.ToTensor(),
-    transforms.Normalize(
-        mean=[0.485, 0.456, 0.406],
-        std =[0.229, 0.224, 0.225]
-    )
+    transforms.Normalize(mean=[0.5], std=[0.5])
 ])
+
 
 # ================= DATA =================
 train_ds = datasets.ImageFolder(os.path.join(data_dir, "train"), train_tf)
 val_ds   = datasets.ImageFolder(os.path.join(data_dir, "val"), val_tf)
 
+print("CLASS TO IDX:", train_ds.class_to_idx)
+
 train_loader = DataLoader(train_ds, batch_size=32, shuffle=True, num_workers=0)
 val_loader   = DataLoader(val_ds, batch_size=32, num_workers=0)
 
 # ================= CLASS WEIGHT =================
-counter = Counter(train_ds.targets)
-print("Class distribution:", counter)
-
-# class 0 = NON-FRACTURED, class 1 = FRACTURED
-weights = torch.tensor([
-    1.0,
-    counter[0] / counter[1]
-]).to(device)
-
-criterion = nn.CrossEntropyLoss(weight=weights)
+criterion = nn.CrossEntropyLoss()
 
 # ================= MODEL =================
-model = models.resnet34(weights=models.ResNet34_Weights.IMAGENET1K_V1)
+model = models.resnet50(weights=models.ResNet50_Weights.IMAGENET1K_V2)
+model.conv1 = nn.Conv2d(
+    in_channels=1,
+    out_channels=64,
+    kernel_size=7,
+    stride=2,
+    padding=3,
+    bias=False
+)
+
 model.fc = nn.Linear(model.fc.in_features, 2)
 model.to(device)
 

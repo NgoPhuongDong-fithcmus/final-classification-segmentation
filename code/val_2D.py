@@ -135,7 +135,7 @@ def calculate_metric_percase(pred, gt):
 #     for i in range(1, classes):
 #         metric_list.append(calculate_metric_percase(prediction == i, label == i))
 #     return metric_list
-def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
+def test_single_volume(image, label, net, classes, patch_size=[256, 256], threshold=0.3):
     image, label = image.squeeze(0).cpu().numpy(), label.squeeze(0).cpu().numpy()
 
     if len(image.shape) == 2:
@@ -158,12 +158,11 @@ def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
             output = net(input)
             prob = torch.softmax(output, dim=1)[0, 1].cpu().numpy()
 
-            # 🔥 THRESHOLD
-            pred = (prob > 0.3).astype(np.uint8)
+            # ✅ THRESHOLD DUY NHẤT
+            pred = (prob > threshold).astype(np.uint8)
 
         if x != patch_size[0] or y != patch_size[1]:
-            pred = zoom(pred, (x / patch_size[0], y / patch_size[1]), order=1)
-            pred = (pred > 0.5).astype(np.uint8)
+            pred = zoom(pred, (x / patch_size[0], y / patch_size[1]), order=0)
 
         prediction[ind] = pred
 
@@ -174,6 +173,7 @@ def test_single_volume(image, label, net, classes, patch_size=[256, 256]):
         )
 
     return metric_list
+
 
 
 

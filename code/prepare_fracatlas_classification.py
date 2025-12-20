@@ -37,6 +37,7 @@
 
 
 import os, cv2, glob, shutil
+import random 
 from sklearn.model_selection import train_test_split
 from tqdm import tqdm
 
@@ -52,7 +53,6 @@ def save(paths, label, split):
         img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
         if img is None: 
             continue
-        img = cv2.resize(img, img_size)
         cv2.imwrite(os.path.join(d, os.path.basename(p)), img)
 
 def main():
@@ -63,6 +63,9 @@ def main():
 
     frac = glob.glob(os.path.join(frac_dir,"*"))
     nonf = glob.glob(os.path.join(non_frac_dir,"*"))
+
+    random.shuffle(frac)
+    random.shuffle(nonf)
 
     # 🔥 CÂN BẰNG 1:1
     min_len = min(len(frac), len(nonf))

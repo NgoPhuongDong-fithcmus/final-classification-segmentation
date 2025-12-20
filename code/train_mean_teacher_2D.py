@@ -346,9 +346,9 @@ parser.add_argument('--ema_decay', type=float,  default=0.99, help='ema_decay')
 parser.add_argument('--consistency_type', type=str,
                     default="mse", help='consistency_type')
 parser.add_argument('--consistency', type=float,
-                    default=0.1, help='consistency')
+                    default=0.03, help='consistency')
 parser.add_argument('--consistency_rampup', type=float,
-                    default=200.0, help='consistency_rampup')
+                    default=1000.0, help='consistency_rampup')
 args = parser.parse_args()
 
 
@@ -510,7 +510,8 @@ def train(args, snapshot_path):
                 label_batch[:args.labeled_bs].unsqueeze(1)
             )
 
-            supervised_loss = loss_focal + loss_dice
+            # supervised_loss = loss_focal + loss_dice
+            supervised_loss = 1.0 * loss_focal + 1.5 * loss_dice
 
             consistency_weight = get_current_consistency_weight(iter_num//150)
             # if iter_num < 1000:
@@ -518,7 +519,7 @@ def train(args, snapshot_path):
             # else:
             #     consistency_loss = torch.mean(
             #         (outputs_soft[args.labeled_bs:]-ema_output_soft)**2)
-            if iter_num < 1500:
+            if iter_num < 3000:
                 consistency_loss = torch.tensor(0.0).cuda()
             else:
                 student_prob = outputs_soft[args.labeled_bs:]
